@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI 自動批改 + 成績寫入系統</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --line: #dbe4f0;
+      --text: #1f2937;
+      --sub: #6b7280;
+      --accent: #0f766e;
+      --accent-2: #0ea5a4;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f766e, #0ea5a4);
+      color: #fff;
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 12px 30px rgba(15, 118, 110, 0.18);
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 28px; }
+    .hero p { margin: 0; opacity: 0.95; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+    }
+    .muted { color: var(--sub); font-size: 14px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-weight: 700; font-size: 14px; }
+    input, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 15px;
+      background: #fff;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .primary { background: var(--accent); color: #fff; }
+    .secondary { background: #e6fffb; color: var(--accent); }
+    .status {
+      margin-top: 12px;
+      min-height: 22px;
+      font-size: 14px;
+    }
+    .ok { color: #166534; }
+    .err { color: var(--danger); }
+    .result-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      white-space: pre-wrap;
+      line-height: 1.6;
+    }
+    .score {
+      font-size: 40px;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 4px 0 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 14px;
+      background: #fff;
+    }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      padding: 10px 8px;
+      vertical-align: top;
+    }
+    th { background: #f8fafc; }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ecfeff;
+      color: #155e75;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .loading { opacity: .7; pointer-events: none; }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>🤖 AI 自動批改 + 成績寫入系統</h1>
+      <p>適合教學展示、學生作業收件、作文與短答題自動批改。前端提交後，系統立即評分並寫入 Google Sheet。</p>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>學生作答表單</h2>
+        <p class="muted">請輸入學生基本資料、平時成績與本次作答內容。</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="studentId">學號</label>
+            <input id="studentId" placeholder="例如：A1123456" />
+          </div>
+          <div class="field">
+            <label for="name">姓名</label>
+            <input id="name" placeholder="例如：王小明" />
+          </div>
+          <div class="field">
+            <label for="chinese">國文成績</label>
+            <input id="chinese" type="number" placeholder="例如：85" />
+          </div>
+          <div class="field">
+            <label for="english">英文成績</label>
+            <input id="english" type="number" placeholder="例如：78" />
+          </div>
+          <div class="field">
+            <label for="math">數學成績</label>
+            <input id="math" type="number" placeholder="例如：92" />
+          </div>
+          <div class="field full">
+            <label for="prompt">題目</label>
+            <textarea id="prompt" placeholder="例如：請說明生成式 AI 在教育上的優點與風險。"></textarea>
+          </div>
+          <div class="field full">
+            <label for="answer">學生作答內容</label>
+            <textarea id="answer" placeholder="請貼上學生回答內容"></textarea>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" id="submitBtn" onclick="submitForm()">送出並自動批改</button>
+          <button class="secondary" onclick="loadRows()">重新載入紀錄</button>
+          <button class="secondary" onclick="fillDemo()">載入示範資料</button>
+        </div>
+        <div id="status" class="status"></div>
+      </section>
+
+      <section class="card">
+        <h2>本次批改結果</h2>
+        <div class="muted">送出後將顯示 AI 分數、評語，以及批改模式。</div>
+        <div id="gradingPanel" class="result-box" style="margin-top:12px;">
+          尚未批改。
+        </div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:20px;">
+      <h2>最近寫入的紀錄</h2>
+      <div class="muted">每次開啟頁面可直接載入 Google Sheet 最新資料。</div>
+      <div id="tableWrap"></div>
+    </section>
+  </div>
+
+  <script>
+    function setStatus(msg, ok = true) {
+      const el = document.getElementById('status');
+      el.className = 'status ' + (ok ? 'ok' : 'err');
+      el.textContent = msg || '';
+    }
+
+    function setLoading(flag) {
+      document.getElementById('submitBtn').disabled = !!flag;
+      document.body.classList.toggle('loading', !!flag);
+    }
+
+    function getFormData() {
+      return {
+        studentId: document.getElementById('studentId').value.trim(),
+        name: document.getElementById('name').value.trim(),
+        chinese: document.getElementById('chinese').value.trim(),
+        english: document.getElementById('english').value.trim(),
+        math: document.getElementById('math').value.trim(),
+        prompt: document.getElementById('prompt').value.trim(),
+        answer: document.getElementById('answer').value.trim()
+      };
+    }
+
+    function submitForm() {
+      const data = getFormData();
+      setLoading(true);
+      setStatus('系統批改中，請稍候...');
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          setLoading(false);
+          setStatus(res.message, true);
+          renderGrading(res.grading);
+          renderTable(res.latestRows || []);
+        })
+        .withFailureHandler(function(err) {
+          setLoading(false);
+          setStatus(err.message || '送出失敗', false);
+        })
+        .submitAndGrade(data);
+    }
+
+    function renderGrading(grading) {
+      const el = document.getElementById('gradingPanel');
+      if (!grading) {
+        el.textContent = '尚未批改。';
+        return;
+      }
+      el.innerHTML = `
+        <div class="pill">${escapeHtml(grading.mode)}</div>
+        <div class="score">${escapeHtml(String(grading.score))}</div>
+        <div>${escapeHtml(grading.feedback).replace(/\n/g, '<br>')}</div>
+      `;
+    }
+
+    function loadRows() {
+      google.script.run
+        .withSuccessHandler(function(rows) {
+          renderTable(rows || []);
+        })
+        .withFailureHandler(function(err) {
+          setStatus(err.message || '載入資料失敗', false);
+        })
+        .getLatestRows(10);
+    }
+
+    function renderTable(rows) {
+      const wrap = document.getElementById('tableWrap');
+      if (!rows.length) {
+        wrap.innerHTML = '<div class="result-box" style="margin-top:12px;">目前尚無資料。</div>';
+        return;
+      }
+
+      let html = `
+        <table>
+          <thead>
+            <tr>
+              <th>時間</th>
+              <th>學號</th>
+              <th>姓名</th>
+              <th>AI分數</th>
+              <th>批改模式</th>
+              <th>AI評語</th>
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+      rows.forEach(row => {
+        html += `
+          <tr>
+            <td>${escapeHtml(row.timestamp || '')}</td>
+            <td>${escapeHtml(row.studentId || '')}</td>
+            <td>${escapeHtml(row.name || '')}</td>
+            <td>${escapeHtml(String(row.aiScore || ''))}</td>
+            <td>${escapeHtml(row.mode || '')}</td>
+            <td>${escapeHtml(row.aiFeedback || '')}</td>
+          </tr>
+        `;
+      });
+
+      html += '</tbody></table>';
+      wrap.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    function fillDemo() {
+      document.getElementById('studentId').value = 'A1123456';
+      document.getElementById('name').value = '王小明';
+      document.getElementById('chinese').value = '84';
+      document.getElementById('english').value = '79';
+      document.getElementById('math').value = '91';
+      document.getElementById('prompt').value = '請說明生成式 AI 在教育上的優點與風險。';
+      document.getElementById('answer').value = '我認為生成式 AI 在教育上有很多優點，例如可以協助學生快速整理重點、提供即時回饋，也能幫助老師設計教材。不過，如果學生過度依賴 AI，可能會減少自主思考，甚至出現抄襲與學術倫理問題。因此，學校應該教導學生正確使用 AI，把它當成輔助工具，而不是完全取代自己的學習。總之，生成式 AI 具有很高的教育價值，但一定要搭配適當規範與教師引導。';
+    }
+
+    window.onload = function() {
+      loadRows();
+    };
+  </script>
+</body>
+</html>
